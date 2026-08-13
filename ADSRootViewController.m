@@ -17,14 +17,12 @@ static UIColor *ADSColor(CGFloat white, CGFloat alpha) {
     return [UIColor colorWithWhite:white alpha:alpha];
 }
 
-/// Основной акцент — глубокий кроваво-красный (#C0142A)
 static UIColor *ADSAccent(CGFloat alpha) {
-    return [UIColor colorWithRed:0.753 green:0.078 blue:0.165 alpha:alpha];
+    return [UIColor colorWithWhite:0.96 alpha:alpha];
 }
 
-/// Тёплый off-white для текста
 static UIColor *ADSText(CGFloat alpha) {
-    return [UIColor colorWithRed:0.93 green:0.91 blue:0.88 alpha:alpha];
+    return [UIColor colorWithWhite:0.94 alpha:alpha];
 }
 
 // MARK: - Animated Background
@@ -38,76 +36,24 @@ static UIColor *ADSText(CGFloat alpha) {
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
-        self.backgroundColor = [UIColor colorWithRed:0.042 green:0.036 blue:0.040 alpha:1.0];
+        self.backgroundColor = ADSColor(0.025, 1.0);
         self.userInteractionEnabled = NO;
-        CADisplayLink *link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
-        [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     }
     return self;
 }
 
-- (void)tick {
-    self.phase += 0.006;
-    [self setNeedsDisplay];
-}
-
 - (void)drawRect:(CGRect)rect {
     CGContextRef context = UIGraphicsGetCurrentContext();
-    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextSetFillColorWithColor(context, ADSColor(0.025, 1.0).CGColor);
+    CGContextFillRect(context, rect);
 
-    // Фоновый градиент — чуть теплее, с лёгким красным оттенком в нижней части
-    NSArray *bgColors = @[
-        (__bridge id)[UIColor colorWithRed:0.046 green:0.034 blue:0.038 alpha:1.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:0.052 green:0.036 blue:0.040 alpha:1.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:0.060 green:0.030 blue:0.036 alpha:1.0].CGColor,
-    ];
-    CGFloat bgLocs[] = {0.0, 0.50, 1.0};
-    CGGradientRef bgGrad = CGGradientCreateWithColors(space, (__bridge CFArrayRef)bgColors, bgLocs);
-    CGContextDrawLinearGradient(context, bgGrad,
-        CGPointMake(rect.size.width * 0.5, 0),
-        CGPointMake(rect.size.width * 0.5, rect.size.height), 0);
-    CGGradientRelease(bgGrad);
-
-    // Сканлинии
-    CGFloat sweep = fmod(self.phase * 32.0, rect.size.height + 120.0) - 60.0;
-    CGContextSetLineWidth(context, 1.0);
-    for (NSInteger i = -2; i < 15; i++) {
-        CGFloat y = sweep + i * 68.0;
-        CGContextSetStrokeColorWithColor(context, ADSColor(1, i % 4 == 0 ? 0.018 : 0.009).CGColor);
-        CGContextMoveToPoint(context, -20, y);
-        CGContextAddLineToPoint(context, rect.size.width + 20, y - 14.0);
-        CGContextStrokePath(context);
+    CGContextSetStrokeColorWithColor(context, ADSColor(1.0, 0.035).CGColor);
+    CGContextSetLineWidth(context, 0.5);
+    for (CGFloat y = 0; y < rect.size.height; y += 72.0) {
+        CGContextMoveToPoint(context, 0, y);
+        CGContextAddLineToPoint(context, rect.size.width, y);
     }
-
-    // Акцентный световой луч (красноватый)
-    CGFloat beamX = fmod(self.phase * 40.0, rect.size.width + 220.0) - 110.0;
-    NSArray *beamColors = @[
-        (__bridge id)[UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.028].CGColor,
-        (__bridge id)[UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.0].CGColor,
-    ];
-    CGFloat beamLocs[] = {0.0, 0.50, 1.0};
-    CGGradientRef beam = CGGradientCreateWithColors(space, (__bridge CFArrayRef)beamColors, beamLocs);
-    CGContextSaveGState(context);
-    CGContextTranslateCTM(context, beamX, 0);
-    CGContextRotateCTM(context, -0.10);
-    CGContextDrawLinearGradient(context, beam, CGPointMake(0, 0), CGPointMake(160, 0), 0);
-    CGContextRestoreGState(context);
-    CGGradientRelease(beam);
-
-    // Тонкое свечение снизу — атмосфера
-    NSArray *glowColors = @[
-        (__bridge id)[UIColor colorWithRed:0.60 green:0.04 blue:0.10 alpha:0.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:0.60 green:0.04 blue:0.10 alpha:0.055].CGColor,
-    ];
-    CGFloat glowLocs[] = {0.0, 1.0};
-    CGGradientRef glow = CGGradientCreateWithColors(space, (__bridge CFArrayRef)glowColors, glowLocs);
-    CGContextDrawLinearGradient(context, glow,
-        CGPointMake(rect.size.width * 0.5, rect.size.height * 0.62),
-        CGPointMake(rect.size.width * 0.5, rect.size.height), 0);
-    CGGradientRelease(glow);
-
-    CGColorSpaceRelease(space);
+    CGContextStrokePath(context);
 }
 
 @end
@@ -127,19 +73,8 @@ static UIColor *ADSText(CGFloat alpha) {
 
 - (void)drawRect:(CGRect)rect {
     CGContextRef ctx = UIGraphicsGetCurrentContext();
-    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-    NSArray *colors = @[
-        (__bridge id)[UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.85].CGColor,
-        (__bridge id)[UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.0].CGColor,
-    ];
-    CGFloat locs[] = {0.0, 0.5, 1.0};
-    CGGradientRef grad = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colors, locs);
-    CGContextDrawLinearGradient(ctx, grad,
-        CGPointMake(0, rect.size.height * 0.5),
-        CGPointMake(rect.size.width, rect.size.height * 0.5), 0);
-    CGGradientRelease(grad);
-    CGColorSpaceRelease(space);
+    CGContextSetFillColorWithColor(ctx, ADSColor(1.0, 0.16).CGColor);
+    CGContextFillRect(ctx, CGRectMake(0, CGRectGetMidY(rect), rect.size.width, 0.5));
 }
 
 @end
@@ -173,7 +108,7 @@ static UIColor *ADSText(CGFloat alpha) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithRed:0.042 green:0.036 blue:0.040 alpha:1.0];
+    self.view.backgroundColor = ADSColor(0.025, 1.0);
     self.darkEngine = [ADSDarkEngine new];
     self.redirectedVnodes = [NSMutableArray array];
     self.vnodeQueue = dispatch_queue_create("ads.vnode.sync", DISPATCH_QUEUE_SERIAL);
@@ -191,7 +126,7 @@ static UIColor *ADSText(CGFloat alpha) {
     UIStackView *root = [UIStackView new];
     root.axis = UILayoutConstraintAxisVertical;
     root.alignment = UIStackViewAlignmentFill;
-    root.spacing = 14;
+    root.spacing = 10;
     root.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:root];
 
@@ -201,29 +136,29 @@ static UIColor *ADSText(CGFloat alpha) {
 
     UILayoutGuide *guide = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [root.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:20],
-        [root.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-20],
-        [root.centerYAnchor constraintEqualToAnchor:guide.centerYAnchor constant:-4],
-        [root.topAnchor constraintGreaterThanOrEqualToAnchor:guide.topAnchor constant:18],
-        [root.bottomAnchor constraintLessThanOrEqualToAnchor:guide.bottomAnchor constant:-18],
+        [root.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor constant:16],
+        [root.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-16],
+        [root.topAnchor constraintEqualToAnchor:guide.topAnchor constant:8],
+        [root.bottomAnchor constraintEqualToAnchor:guide.bottomAnchor constant:-12],
     ]];
 
     // Copy logs button
     UIButton *copyBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    [copyBtn setTitle:@"\U0001F4CB" forState:UIControlStateNormal];
-    copyBtn.titleLabel.font = [UIFont systemFontOfSize:20];
+    [copyBtn setTitle:@"COPY" forState:UIControlStateNormal];
+    [copyBtn setTitleColor:ADSText(0.62) forState:UIControlStateNormal];
+    copyBtn.titleLabel.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightSemibold];
     copyBtn.translatesAutoresizingMaskIntoConstraints = NO;
-    copyBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
-    copyBtn.layer.cornerRadius = 20;
+    copyBtn.backgroundColor = ADSColor(0.08, 1.0);
+    copyBtn.layer.cornerRadius = 8;
     copyBtn.layer.borderWidth = 0.5;
-    copyBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
+    copyBtn.layer.borderColor = ADSColor(1.0, 0.14).CGColor;
     [copyBtn addTarget:self action:@selector(copyLogs) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:copyBtn];
     [NSLayoutConstraint activateConstraints:@[
-        [copyBtn.widthAnchor constraintEqualToConstant:40],
-        [copyBtn.heightAnchor constraintEqualToConstant:40],
+        [copyBtn.widthAnchor constraintEqualToConstant:48],
+        [copyBtn.heightAnchor constraintEqualToConstant:30],
         [copyBtn.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor constant:-16],
-        [copyBtn.topAnchor constraintEqualToAnchor:guide.topAnchor constant:10],
+        [copyBtn.topAnchor constraintEqualToAnchor:guide.topAnchor constant:8],
     ]];
 
     [self resetInterface];
@@ -243,32 +178,27 @@ static UIColor *ADSText(CGFloat alpha) {
 
 - (UIView *)headerView {
     UIView *view = [UIView new];
-    [view.heightAnchor constraintEqualToConstant:96].active = YES;
+    [view.heightAnchor constraintEqualToConstant:68].active = YES;
 
-    // Sword glyph icon
     UILabel *icon = [UILabel new];
-    icon.text = @"⚔️";
-    icon.font = [UIFont systemFontOfSize:28];
+    icon.text = @"DS";
+    icon.textColor = ADSText(0.42);
+    icon.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightSemibold];
     icon.translatesAutoresizingMaskIntoConstraints = NO;
     [view addSubview:icon];
 
     UILabel *title = [UILabel new];
     title.text = @"DarkSword";
     title.textColor = ADSText(0.97);
-    title.font = [UIFont systemFontOfSize:36 weight:UIFontWeightBold];
+    title.font = [UIFont systemFontOfSize:28 weight:UIFontWeightSemibold];
     title.textAlignment = NSTextAlignmentCenter;
     title.adjustsFontSizeToFitWidth = YES;
     title.minimumScaleFactor = 0.78;
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    // Лёгкая красная тень заголовка
-    title.layer.shadowColor = [UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.7].CGColor;
-    title.layer.shadowOffset = CGSizeMake(0, 0);
-    title.layer.shadowRadius = 10;
-    title.layer.shadowOpacity = 1.0;
     [view addSubview:title];
 
     UILabel *subtitle = [UILabel new];
-    subtitle.text = @"Exploit Chain";
+    subtitle.text = @"SYSTEM CONSOLE";
     subtitle.textColor = ADSText(0.36);
     subtitle.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
     subtitle.textAlignment = NSTextAlignmentCenter;
@@ -285,8 +215,8 @@ subtitle.attributedText = subtitleAttr;
     [view addSubview:divider];
 
     [NSLayoutConstraint activateConstraints:@[
-        [icon.centerXAnchor constraintEqualToAnchor:view.centerXAnchor constant:-74],
-        [icon.centerYAnchor constraintEqualToAnchor:view.centerYAnchor constant:-10],
+        [icon.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
+        [icon.centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
 
         [title.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
         [title.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
@@ -309,15 +239,15 @@ subtitle.attributedText = subtitleAttr;
 
 - (UIView *)panelView {
     UIView *panel = [UIView new];
-    panel.backgroundColor = [UIColor colorWithRed:0.080 green:0.068 blue:0.072 alpha:0.96];
-    panel.layer.cornerRadius = 22;
+    panel.backgroundColor = ADSColor(0.07, 0.98);
+    panel.layer.cornerRadius = 14;
     panel.layer.borderWidth = 0.5;
-    panel.layer.borderColor = [UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.18].CGColor;
-    panel.layer.shadowColor = [UIColor colorWithRed:0.60 green:0.04 blue:0.10 alpha:0.30].CGColor;
-    panel.layer.shadowOpacity = 1.0;
-    panel.layer.shadowRadius = 28;
-    panel.layer.shadowOffset = CGSizeMake(0, 14);
-    [panel.heightAnchor constraintEqualToConstant:468].active = YES;
+    panel.layer.borderColor = ADSColor(1.0, 0.13).CGColor;
+    panel.layer.shadowColor = UIColor.blackColor.CGColor;
+    panel.layer.shadowOpacity = 0.28;
+    panel.layer.shadowRadius = 18;
+    panel.layer.shadowOffset = CGSizeMake(0, 10);
+    [panel.heightAnchor constraintGreaterThanOrEqualToConstant:260].active = YES;
 
     UIStackView *content = [UIStackView new];
     content.axis = UILayoutConstraintAxisVertical;
@@ -354,18 +284,17 @@ subtitle.attributedText = subtitleAttr;
 
     // Log container
     UIView *logContainer = [UIView new];
-    logContainer.backgroundColor = [UIColor colorWithRed:0.034 green:0.028 blue:0.032 alpha:0.72];
-    logContainer.layer.cornerRadius = 16;
+    logContainer.backgroundColor = ADSColor(0.025, 0.92);
+    logContainer.layer.cornerRadius = 10;
     logContainer.layer.borderWidth = 0.5;
-    logContainer.layer.borderColor = [UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.10].CGColor;
+    logContainer.layer.borderColor = ADSColor(1.0, 0.10).CGColor;
     [content addArrangedSubview:logContainer];
 
     self.logView = [UITextView new];
     self.logView.translatesAutoresizingMaskIntoConstraints = NO;
     self.logView.backgroundColor = UIColor.clearColor;
-    // Зеленоватый terminal-текст
-    self.logView.textColor = [UIColor colorWithRed:0.68 green:0.90 blue:0.72 alpha:0.82];
-    self.logView.font = [UIFont monospacedSystemFontOfSize:11.5 weight:UIFontWeightRegular];
+    self.logView.textColor = ADSText(0.72);
+    self.logView.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightRegular];
     self.logView.editable = NO;
     self.logView.selectable = NO;
     self.logView.scrollEnabled = YES;
@@ -398,8 +327,8 @@ subtitle.attributedText = subtitleAttr;
     // Градиентная заливка прогресса
     self.progressGradient = [CAGradientLayer layer];
     self.progressGradient.colors = @[
-        (__bridge id)[UIColor colorWithRed:0.85 green:0.15 blue:0.22 alpha:1.0].CGColor,
-        (__bridge id)[UIColor colorWithRed:0.65 green:0.05 blue:0.12 alpha:1.0].CGColor,
+        (__bridge id)ADSColor(1.0, 1.0).CGColor,
+        (__bridge id)ADSColor(0.62, 1.0).CGColor,
     ];
     self.progressGradient.startPoint = CGPointMake(0, 0.5);
     self.progressGradient.endPoint = CGPointMake(1, 0.5);
@@ -410,11 +339,11 @@ subtitle.attributedText = subtitleAttr;
     [progressRow addArrangedSubview:self.percentLabel];
 
     [NSLayoutConstraint activateConstraints:@[
-        [content.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:18],
-        [content.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-18],
-        [content.topAnchor constraintEqualToAnchor:panel.topAnchor constant:20],
-        [content.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-18],
-        [logContainer.heightAnchor constraintEqualToConstant:340],
+        [content.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:14],
+        [content.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-14],
+        [content.topAnchor constraintEqualToAnchor:panel.topAnchor constant:14],
+        [content.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-14],
+        [logContainer.heightAnchor constraintGreaterThanOrEqualToConstant:120],
         [self.logView.leadingAnchor constraintEqualToAnchor:logContainer.leadingAnchor],
         [self.logView.trailingAnchor constraintEqualToAnchor:logContainer.trailingAnchor],
         [self.logView.topAnchor constraintEqualToAnchor:logContainer.topAnchor],
@@ -460,7 +389,7 @@ subtitle.attributedText = subtitleAttr;
     [row addArrangedSubview:telegram];
     [row addArrangedSubview:self.runButton];
 
-    [row.heightAnchor constraintEqualToConstant:62].active = YES;
+    [row.heightAnchor constraintEqualToConstant:52].active = YES;
     return row;
 }
 
@@ -475,36 +404,21 @@ subtitle.attributedText = subtitleAttr;
     button.titleLabel.adjustsFontSizeToFitWidth = YES;
     button.titleLabel.minimumScaleFactor = 0.75;
 
+    button.layer.cornerRadius = 10;
+    button.layer.borderWidth = 0.5;
+    button.layer.shadowColor = UIColor.blackColor.CGColor;
+    button.layer.shadowOpacity = 0.18;
+    button.layer.shadowRadius = 10;
+    button.layer.shadowOffset = CGSizeMake(0, 5);
+
     if (primary) {
-        // Primary: акцентный фон с градиентом
-        button.backgroundColor = UIColor.clearColor;
-        button.layer.cornerRadius = 16;
-        button.clipsToBounds = NO;
-
-        CAGradientLayer *grad = [CAGradientLayer layer];
-        grad.colors = @[
-            (__bridge id)[UIColor colorWithRed:0.72 green:0.08 blue:0.16 alpha:1.0].CGColor,
-            (__bridge id)[UIColor colorWithRed:0.50 green:0.04 blue:0.10 alpha:1.0].CGColor,
-        ];
-        grad.startPoint = CGPointMake(0.0, 0.0);
-        grad.endPoint   = CGPointMake(1.0, 1.0);
-        grad.cornerRadius = 16;
-        grad.name = @"primaryGrad";
-        [button.layer insertSublayer:grad atIndex:0];
-
-        button.layer.shadowColor = [UIColor colorWithRed:0.75 green:0.08 blue:0.17 alpha:0.55].CGColor;
-        button.layer.shadowOpacity = 1.0;
-        button.layer.shadowRadius = 14;
-        button.layer.shadowOffset = CGSizeMake(0, 7);
+        button.backgroundColor = ADSColor(0.94, 1.0);
+        [button setTitleColor:ADSColor(0.03, 1.0) forState:UIControlStateNormal];
+        [button setTitleColor:ADSColor(0.35, 1.0) forState:UIControlStateDisabled];
+        button.layer.borderColor = ADSColor(1.0, 0.90).CGColor;
     } else {
-        button.backgroundColor = [UIColor colorWithRed:0.095 green:0.082 blue:0.086 alpha:0.96];
-        button.layer.cornerRadius = 16;
-        button.layer.borderWidth = 0.5;
-        button.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
-        button.layer.shadowColor = UIColor.blackColor.CGColor;
-        button.layer.shadowOpacity = 0.18;
-        button.layer.shadowRadius = 10;
-        button.layer.shadowOffset = CGSizeMake(0, 5);
+        button.backgroundColor = ADSColor(0.09, 1.0);
+        button.layer.borderColor = ADSColor(1.0, 0.12).CGColor;
     }
 
     return button;
@@ -554,13 +468,13 @@ subtitle.attributedText = subtitleAttr;
 
 - (void)updateStatusDotForState:(NSString *)state {
     if ([state isEqualToString:@"running"]) {
-        self.statusDotLabel.textColor = [UIColor colorWithRed:0.98 green:0.75 blue:0.10 alpha:0.90];
+        self.statusDotLabel.textColor = ADSColor(1.0, 0.95);
     } else if ([state isEqualToString:@"done"]) {
-        self.statusDotLabel.textColor = [UIColor colorWithRed:0.35 green:0.88 blue:0.45 alpha:0.90];
+        self.statusDotLabel.textColor = ADSColor(0.78, 0.95);
     } else if ([state isEqualToString:@"failed"]) {
-        self.statusDotLabel.textColor = ADSAccent(0.90);
+        self.statusDotLabel.textColor = ADSColor(0.46, 0.95);
     } else {
-        self.statusDotLabel.textColor = ADSAccent(0.70);
+        self.statusDotLabel.textColor = ADSColor(0.64, 0.80);
     }
 }
 
@@ -841,7 +755,7 @@ subtitle.attributedText = subtitleAttr;
                     [self updateStatusDotForState:@"done"];
                     self.running = NO;
                     self.finished = YES;
-                    [self setRunButtonDisabledLookWithTitle:@"Done ✓"];
+                    [self setRunButtonDisabledLookWithTitle:@"Done"];
                     return;
                 }
 
@@ -920,7 +834,7 @@ subtitle.attributedText = subtitleAttr;
                         [self updateStatusDotForState:@"done"];
                         self.running = NO;
                         self.finished = YES;
-                        [self setRunButtonDisabledLookWithTitle:@"Done ✓"];
+                        [self setRunButtonDisabledLookWithTitle:@"Done"];
                     });
                 });
             } else {
