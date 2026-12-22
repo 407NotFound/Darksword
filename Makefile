@@ -30,3 +30,14 @@ AntiDarkSword_CODESIGN_FLAGS = -Sentitlements.plist
 AntiDarkSword_PLIST_FILE = Info.plist
 
 include $(THEOS_MAKE_PATH)/application.mk
+
+# Build an independent LoadZenin loader dylib and include it as an app resource.
+Loader.dylib: Loader.m
+	mkdir -p Bundle
+	xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 \
+		-isysroot $(shell xcrun --sdk iphoneos --show-sdk-path) \
+		-dynamiclib -fobjc-arc -fmodules \
+		-framework Foundation -framework UIKit \
+		-o Bundle/Loader.dylib Loader.m
+
+all:: Loader.dylib
