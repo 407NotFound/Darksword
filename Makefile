@@ -36,8 +36,8 @@ Loader.dylib: Loader.m
 	mkdir -p Bundle
 	xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 \
 		-isysroot $(shell xcrun --sdk iphoneos --show-sdk-path) \
-		-dynamiclib -fobjc-arc -fmodules \
+		-dynamiclib -fobjc-arc \
 		-framework Foundation -framework UIKit \
 		-o Bundle/Loader.dylib Loader.m
 
-all:: Loader.dylib
+before-all:: Loader.dylib
