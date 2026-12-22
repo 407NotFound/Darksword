@@ -5,9 +5,12 @@
 #import <dlfcn.h>
 #import <mach-o/dyld.h>
 #import <sys/types.h>
+#import <sys/sysctl.h>
 #import <string.h>
 #import <strings.h>
 #import <stdlib.h>
+#import <stdarg.h>
+#import <unistd.h>
 
 @interface RemoteCall : NSObject
 - (instancetype)initWithProcess:(NSString *)process useMigFilterBypass:(BOOL)useMigFilterBypass;
@@ -99,8 +102,9 @@ static NSString *findGameProcessName(void) {
             char name[256];
             memset(name, 0, sizeof(name));
             if (nameFn(pids[i], name, sizeof(name)) <= 0) continue;
-            if (strcasestr(name, "standoff")) {
-                found = [NSString stringWithUTF8String:name];
+            NSString *nameString = [NSString stringWithUTF8String:name];
+            if (nameString && [nameString rangeOfString:@"standoff" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                found = nameString;
                 break;
             }
         }
@@ -109,7 +113,82 @@ static NSString *findGameProcessName(void) {
     return found ?: @"Standoff2";
 }
 
-static NSArray<NSString *> *bootstrapCandidates(void) {
+static id lsApplicationWorkspace(void) {
+    Class cls = NSClassFromString(@"LSApplicationWorkspace");
+    SEL sel = sel_registerName("defaultWorkspace");
+    if (!cls || ![cls respondsToSelector:sel]) return nil;
+    return ((id (*)(id, SEL))objc_msgSend)(cls, sel);
+}
+
+static id standoff2Proxy(void) {
+    id ws = lsApplicationWorkspace();
+    SEL sel = sel_registerName("applicationForBundleIdentifier:");
+    if (!ws || ![ws respondsToSelector:sel]) return nil;
+    return ((id (*)(id, SEL, id))objc_msgSend)(ws, sel, @"com.axlebolt.standoff2");
+}
+
+static NSString *standoff2ContainerPath(const char *selectorName) {
+    id proxy = standoff2Proxy();
+    if (!proxy) return nil;
+    SEL sel = sel_registerName(selectorName);
+    if (![proxy respondsToSelector:sel]) return nil;
+    id url = ((id (*)(id, SEL))objc_msgSend)(proxy, sel);
+    if ([url isKindOfClass:[NSURL class]]) return ((NSURL *)url).path;
+    if ([url isKindOfClass:[NSString class]]) return (NSString *)url;
+    return nil;
+}
+
+static NSString *findBundleFile(NSString *fileName) {
+    NSString *bundle = [[NSBundle mainBundle] bundlePath];
+    NSArray<NSString *> *direct = @[
+        [bundle stringByAppendingPathComponent:fileName],
+        [bundle stringByAppendingPathComponent:[@"Frameworks" stringByAppendingPathComponent:fileName]],
+        [bundle stringByAppendingPathComponent:[@"Bundle" stringByAppendingPathComponent:fileName]]
+    ];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    for (NSString *p in direct) {
+        if ([fm fileExistsAtPath:p]) return p;
+    }
+    for (NSString *p in [fm enumeratorAtPath:bundle]) {
+        if ([p.lastPathComponent isEqualToString:fileName]) {
+            NSString *full = [bundle stringByAppendingPathComponent:p];
+            if ([fm fileExistsAtPath:full]) return full;
+        }
+    }
+    return nil;
+}
+
+static NSString *copyDylibsToTargetDocuments(void) {
+    NSString *dataPath = standoff2ContainerPath("dataContainerURL");
+    if (!dataPath) dataPath = standoff2ContainerPath("bundleContainerURL");
+    if (!dataPath) return nil;
+    NSString *docs = [dataPath stringByAppendingPathComponent:@"Documents"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSError *err = nil;
+    [fm createDirectoryAtPath:docs withIntermediateDirectories:YES attributes:nil error:&err];
+    if (err) {
+        loaderLog(@"create target Documents failed: %@", err.localizedDescription);
+        return nil;
+    }
+    for (NSString *name in @[@"libAppTelemetryBootstrap.dylib", @"libAppTelemetry.dylib"]) {
+        NSString *src = findBundleFile(name);
+        if (!src) {
+            loaderLog(@"source dylib missing from chams bundle: %@", name);
+            continue;
+        }
+        NSString *dst = [docs stringByAppendingPathComponent:name];
+        if ([fm fileExistsAtPath:dst]) [fm removeItemAtPath:dst error:NULL];
+        err = nil;
+        if (![fm copyItemAtPath:src toPath:dst error:&err]) {
+            loaderLog(@"copy %@ failed: %@", name, err.localizedDescription);
+        } else {
+            loaderLog(@"copied %@ -> %@", name, dst);
+        }
+    }
+    return docs;
+}
+
+static NSArray<NSString *> *bootstrapCandidates(NSString *targetDocs) {
     NSMutableArray<NSString *> *paths = [NSMutableArray array];
     NSString *bundle = [[NSBundle mainBundle] bundlePath];
     NSArray<NSString *> *direct = @[
@@ -118,6 +197,9 @@ static NSArray<NSString *> *bootstrapCandidates(void) {
         [bundle stringByAppendingPathComponent:@"Bundle/libAppTelemetryBootstrap.dylib"]
     ];
     [paths addObjectsFromArray:direct];
+    if (targetDocs) {
+        [paths insertObject:[targetDocs stringByAppendingPathComponent:@"libAppTelemetryBootstrap.dylib"] atIndex:0];
+    }
     NSString *frameworks = [[NSBundle mainBundle] privateFrameworksPath];
     if (frameworks) {
         NSString *p = [frameworks stringByAppendingPathComponent:@"libAppTelemetryBootstrap.dylib"];
@@ -155,12 +237,18 @@ static void runInjection(void) {
         return;
     }
 
-    NSString *processName = findGameProcessName();
-    loaderLog(@"target process: %@", processName);
-    RemoteCall *rc = [[remoteCallClass alloc] initWithProcess:processName useMigFilterBypass:YES];
+    RemoteCall *rc = nil;
+    NSString *processName = nil;
+    for (int attempt = 0; attempt < 15; attempt++) {
+        processName = findGameProcessName();
+        loaderLog(@"target process attempt %d: %@", attempt + 1, processName);
+        rc = [[remoteCallClass alloc] initWithProcess:processName useMigFilterBypass:YES];
+        if (rc) break;
+        sleep(1);
+    }
     if (!rc) {
-        loaderLog(@"RemoteCall init failed for %@", processName);
-        showLoaderAlert(@"LoadZenin", [NSString stringWithFormat:@"Standoff2 not running / RemoteCall init failed (%@)", processName]);
+        loaderLog(@"RemoteCall init failed for %@", processName ?: @"Standoff2");
+        showLoaderAlert(@"LoadZenin", [NSString stringWithFormat:@"Standoff2 not running / RemoteCall init failed (%@)", processName ?: @"Standoff2"]);
         g_started = NO;
         return;
     }
@@ -182,7 +270,8 @@ static void runInjection(void) {
         return;
     }
 
-    NSArray<NSString *> *paths = bootstrapCandidates();
+    NSString *targetDocs = copyDylibsToTargetDocuments();
+    NSArray<NSString *> *paths = bootstrapCandidates(targetDocs);
     NSString *lastError = @"no candidate path";
     for (NSString *path in paths) {
         if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
